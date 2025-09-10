@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fejkowe Kasyno</title>
+<style>
+:root{--bg:#111;--panel:#1b1b1b;--muted:#222;--accent:#4caf50}
+body{font-family:Inter,sans-serif;background:var(--bg);color:#fff;margin:0;padding:20px;display:flex;justify-content:center}
+.container{width:100%;max-width:980px}
+h1{text-align:center;color:#ffdc00;text-shadow:0 0 8px #ffdc00;margin:0 0 12px}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.balance{background:var(--muted);padding:10px;border-radius:8px;font-size:18px}
+input,select,button{padding:8px;border-radius:6px;border:none;font-size:15px}
+button{background:var(--accent);color:#fff;cursor:pointer}
+button:disabled{background:#555;cursor:not-allowed}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.game{background:var(--panel);padding:12px;border-radius:10px}
+.slot,.bigSlot{display:flex;justify-content:center;gap:14px;font-size:44px;margin:10px 0}
+.bigSlot{font-size:32px;gap:8px}
+.history{background:var(--muted);padding:10px;border-radius:8px;max-height:220px;overflow:auto;margin-top:12px}
+.history div{border-bottom:1px solid #333;padding:6px 0}
+.cards{display:flex;justify-content:center;align-items:center;gap:20px;font-size:48px;margin:10px 0}
+.winAnim{animation:winFlash .6s ease}
+.loseAnim{animation:loseFlash .6s ease}
+@keyframes winFlash{0%{background:var(--panel)}50%{background:#063}100%{background:var(--panel)}}
+@keyframes loseFlash{0%{background:var(--panel)}50%{background:#600}100%{background:var(--panel)}}
+canvas.confetti{position:fixed;left:0;top:0;pointer-events:none;z-index:9999}
+.small{font-size:13px;color:#ccc}
+.center{display:flex;justify-content:center}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎰 ⅥCasino</h1>
+<h1>NOWE GRY W KRÓTCE</h1>
+
+<div class="top">
+<div class="balance">Saldo: <strong id="balance">10</strong> PLN/zł</div>
+<div>Stawka: <input id="stake" type="number" min="1" value="1" style="width:80px"><button id="reset">Reset</button></div>
+</div>
+
+<div class="games">
+<!-- Mini Sloty -->
+<div class="game" id="slotGame">
+<h2>🎰 Mini-Sloty</h2>
+<div class="slot"><span id="s1">🍒</span><span id="s2">🍋</span><span id="s3">🔔</span></div>
+<div class="center"><button id="playSlots">Zakręć</button></div>
+<p id="slotsResult" class="small"></p>
+</div>
+
+<!-- Big Sloty -->
+<div class="game" id="bigSlotGame">
+<h2>🎰 Big-Sloty</h2>
+<div class="bigSlot"><span id="bs1">🍒</span><span id="bs2">🍋</span><span id="bs3">🔔</span><span id="bs4">⭐</span><span id="bs5">🍀</span><span id="bs6">🍇</span><span id="bs7">7️⃣</span></div>
+<div class="center"><button id="playBigSlots">Zakręć</button></div>
+<p id="bigSlotsResult" class="small"></p>
+</div>
+
+<!-- Coin Flip -->
+<div class="game" id="coinFlipGame">
+<h2>🪙 Rzut Monetą</h2>
+<p class="small">Wybierz:</p>
+<select id="coinChoice"><option value="heads">Orzeł</option><option value="tails">Reszka</option></select>
+<div class="center" style="margin-top:8px"><button id="playCoinFlip">Rzuć monetą</button></div>
+<p id="coinFlipResult" class="small"></p>
+</div>
+
+<!-- Card War -->
+<div class="game" id="cardWarGame">
+<h2>🃏 Wojna Kart <span class="small">!WERSJA BETA!</span></h2>
+<p class="small">Losuj kartę — wyższa wygrywa.</p>
+<div class="center"><button id="playCardWar">Losuj kartę</button></div>
+<div class="cards"><span id="playerCard">❓</span> <span class="small">vs</span> <span id="casinoCard">❓</span></div>
+<p id="cardWarResult" class="small"></p>
+</div>
+
+<!-- Color Game -->
+<div class="game" id="colorGame">
+<h2>♠️ Czarne / Czerwone / Zielone</h2>
+<select id="colorChoice"><option value="red">Czerwone</option><option value="black">Czarne</option><option value="green">Zielone</option></select>
+<div class="center" style="margin-top:8px"><button id="playColor">Losuj</button></div>
+<p id="colorResult" class="small"></p>
+</div>
+
+<!-- Dice -->
+<div class="game" id="diceGame">
+<h2>🎲 Rzut kostką</h2>
+<p class="small">Wybierz liczbę:</p>
+<select id="diceChoice"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+<div class="center" style="margin-top:8px"><button id="playDice">Rzuć kostką</button></div>
+<p id="diceResult" class="small"></p>
+</div>
+</div>
+
+<h3 style="margin-top:16px">📜 Historia</h3>
+<div class="history" id="history"></div>
+</div>
+
+<canvas class="confetti" id="confettiCanvas"></canvas>
+<audio id="winSound" src="win.mp3"></audio>
+<audio id="loseSound" src="lose.mp3"></audio>
+<audio id="spinSound" src="spin.mp3"></audio>
+
+<script>
+const START_BALANCE = 10;
+const symbols=["🍒","🍋","🔔","⭐","🍀","🍇","7️⃣"];
+let balance = START_BALANCE;
+const balanceEl=document.getElementById('balance');
+const stakeEl=document.getElementById('stake');
+const historyEl=document.getElementById('history');
+const winSound=document.getElementById('winSound');
+const loseSound=document.getElementById('loseSound');
+const spinSound=document.getElementById('spinSound');
+const confettiCanvas=document.getElementById('confettiCanvas');
+const confettiCtx=confettiCanvas.getContext('2d');
+let confettiParticles=[];
+
+function updateBalance(){ balanceEl.textContent=balance; localStorage.setItem('fakeBalance',balance);}
+function addHistory(text){ const d=document.createElement('div'); d.textContent=`${new Date().toLocaleTimeString()} — ${text}`; historyEl.prepend(d); let hist=JSON.parse(localStorage.getItem('fakeHistory')||'[]'); hist.unshift(d.textContent); hist=hist.slice(0,200); localStorage.setItem('fakeHistory',JSON.stringify(hist));}
+function flash(el,win){ el.classList.remove('winAnim','loseAnim'); void el.offsetWidth; el.classList.add(win?'winAnim':'loseAnim');}
+function playSound(s){ try{s.currentTime=0;s.play();}catch(e){}}
+window.addEventListener('resize',()=>{confettiCanvas.width=innerWidth; confettiCanvas.height=innerHeight;});
+confettiCanvas.width=innerWidth; confettiCanvas.height=innerHeight;
+function startConfetti(){ confettiParticles=Array.from({length:100},()=>({x:Math.random()*confettiCanvas.width,y:Math.random()*confettiCanvas.height,r:Math.random()*6+2,dx:Math.random()*4-2,dy:Math.random()*3+1,color:`hsl(${Math.random()*360},100%,50%)`})); requestAnimationFrame(updateConfetti);}
+function updateConfetti(){ confettiCtx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height); confettiParticles.forEach(p=>{p.x+=p.dx; p.y+=p.dy; if(p.y>confettiCanvas.height)p.y=-10; confettiCtx.beginPath(); confettiCtx.arc(p.x,p.y,p.r,0,Math.PI*2); confettiCtx.fillStyle=p.color; confettiCtx.fill();}); requestAnimationFrame(updateConfetti);}
+
+function weightedRandomSymbol(){return Math.random()<0.0169?"🍒":symbols[Math.floor(Math.random()*symbols.length)];}
+
+function spinReels(reelIds, finalSymbols, baseDuration=1100, jitter=300, onDone=null){
+    playSound(spinSound);
+    reelIds.forEach((id,idx)=>{
+        const el=document.getElementById(id);
+        const stopAfter=baseDuration+Math.floor(Math.random()*jitter)+idx*150;
+        const iv=setInterval(()=>{el.textContent=symbols[Math.floor(Math.random()*symbols.length)];},80+Math.floor(Math.random()*40));
+        setTimeout(()=>{clearInterval(iv); el.textContent=finalSymbols[idx]; if(idx===reelIds.length-1 && typeof onDone==='function'){setTimeout(onDone,80);}},stopAfter);
+    });
+}
+
+// Mini Sloty
+document.getElementById('playSlots').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance();
+    const final=[weightedRandomSymbol(),weightedRandomSymbol(),weightedRandomSymbol()];
+    spinReels(['s1','s2','s3'],final,900,600,()=>{
+        let resText='❌ Przegrana!'; let win=false;
+        if(final[0]===final[1]&&final[1]===final[2]){balance+=stake*5; resText=`🎉 Jackpot! +${stake*5}`; win=true;}
+        else if(new Set(final).size===2){balance+=stake*2; resText=`✨ Wygrana +${stake*2}`; win=true;}
+        document.getElementById('slotsResult').textContent=resText;
+        flash(document.getElementById('slotGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Mini-Sloty: '+resText);
+    });
+};
+
+// Big Sloty
+document.getElementById('playBigSlots').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance();
+    const final=Array.from({length:7},()=>symbols[Math.floor(Math.random()*symbols.length)]);
+    spinReels(['bs1','bs2','bs3','bs4','bs5','bs6','bs7'],final,1100,900,()=>{
+        let resText='❌ Przegrana!'; let win=false;
+        if(final.every(s=>s===final[0])){balance+=stake*20; resText=`💎 MEGA Jackpot! +${stake*20}`; win=true;}
+        else if(new Set(final).size<=3){balance+=stake*5; resText=`✨ Duża wygrana +${stake*5}`; win=true;}
+        document.getElementById('bigSlotsResult').textContent=resText;
+        flash(document.getElementById('bigSlotGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Big-Sloty: '+resText);
+    });
+};
+
+// Rzut Monetą
+document.getElementById('playCoinFlip').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance();
+    playSound(spinSound);
+    setTimeout(()=>{
+        const choice=document.getElementById('coinChoice').value;
+        const flip=Math.random()<0.5?'heads':'tails';
+        let text,win=false;
+        if(choice===flip){balance+=stake*2; text=`🎉 Wypadło ${flip==='heads'?'Orzeł':'Reszka'} — Wygrana +${stake*2}`; win=true;}
+        else{text=`❌ Wypadło ${flip==='heads'?'Orzeł':'Reszka'} — Przegrana`;}
+        document.getElementById('coinFlipResult').textContent=text;
+        flash(document.getElementById('coinFlipGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Moneta: '+text);
+    },450);
+};
+
+// Wojna Kart
+const suits=['♠','♥','♦','♣']; const values=[2,3,4,5,6,7,8,9,10,'J','Q','K','A'];
+function drawCard(){return {suit:suits[Math.floor(Math.random()*suits.length)],value:values[Math.floor(Math.random()*values.length)]};}
+function cardRank(v){return values.indexOf(v);}
+document.getElementById('playCardWar').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance();
+    const p=drawCard(), c=drawCard();
+    document.getElementById('playerCard').textContent=`${p.value}${p.suit}`;
+    document.getElementById('casinoCard').textContent=`${c.value}${c.suit}`;
+    setTimeout(()=>{
+        let text='❌ Przegrana'; let win=false;
+        if(cardRank(p.value)>cardRank(c.value)){balance+=stake*2; text=`🎉 Wygrana +${stake*2}`; win=true;}
+        else if(cardRank(p.value)===cardRank(c.value)){balance+=stake; text='🤝 Remis (stawka zwrócona)';}
+        document.getElementById('cardWarResult').textContent=text;
+        flash(document.getElementById('cardWarGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Wojna kart: '+text);
+    },500);
+};
+
+// Kolory
+document.getElementById('playColor').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance(); playSound(spinSound);
+    setTimeout(()=>{
+        const r=Math.random();
+        let color,symbol;
+        if(r<0.45){color='red'; symbol='♥️/♦️';}
+        else if(r<0.9){color='black'; symbol='♠️/♣️';}
+        else{color='green'; symbol='🃏';}
+        const choice=document.getElementById('colorChoice').value;
+        let text='❌ Przegrana'; let win=false;
+        if(choice===color){if(color==='green'){balance+=stake*15; text=`💚 Zielone! Wygrana +${stake*15}`;}else{balance+=stake*2; text=`🎉 Wygrana +${stake*2}`;} win=true;}
+        else{text=`❌ Wypadło ${symbol} — Przegrana`;}
+        document.getElementById('colorResult').textContent=text;
+        flash(document.getElementById('colorGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Kolory: '+text);
+    },600);
+};
+
+// Kostka
+document.getElementById('playDice').onclick=function(){
+    const stake=parseInt(stakeEl.value); if(isNaN(stake)||stake<=0) return alert('Podaj poprawną stawkę.'); if(stake>balance) return alert('Za mało środków!');
+    balance-=stake; updateBalance(); playSound(spinSound);
+    setTimeout(()=>{
+        const choice=parseInt(document.getElementById('diceChoice').value);
+        const roll=Math.floor(Math.random()*6)+1;
+        let text=`🎲 Wypadło ${roll}. ❌ Przegrana`; let win=false;
+        if(roll===choice){balance+=stake*6; text=`🎉 Trafiłeś ${roll}! Wygrana +${stake*6}`; win=true;}
+        document.getElementById('diceResult').textContent=text;
+        flash(document.getElementById('diceGame'),win);
+        playSound(win?winSound:loseSound);
+        if(win) startConfetti();
+        updateBalance(); addHistory('Kostka: '+text);
+    },600);
+};
+
+// Reset
+document.getElementById('reset').onclick=function(){
+    balance=START_BALANCE; updateBalance();
+    localStorage.removeItem('fakeBalance'); localStorage.removeItem('fakeHistory');
+    historyEl.innerHTML='';
+    ['s1','s2','s3'].forEach((id,i)=>document.getElementById(id).textContent=symbols[i]);
+    ['bs1','bs2','bs3','bs4','bs5','bs6','bs7'].forEach((id,i)=>document.getElementById(id).textContent=symbols[i%symbols.length]);
+};
+
+function loadState(){
+    const b=parseInt(localStorage.getItem('fakeBalance')); if(!isNaN(b)) balance=b;
+    const hist=JSON.parse(localStorage.getItem('fakeHistory')||'[]'); hist.reverse().forEach(t=>{const d=document.createElement('div'); d.textContent=t; historyEl.appendChild(d);});
+}
+loadState();
+updateBalance();
+</script>
+</body>
+</html>
